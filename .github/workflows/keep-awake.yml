@@ -1,10 +1,11 @@
 # 푸딩이네 저장소(Supabase 무료 프로젝트)는 7일 동안 안 쓰면 잠들어요.
-# 월 · 목 아침마다 동네 이름을 한 번 물어봐서 깨어 있게 해요. (공개용 키만 써요)
+# 매일 아침 저장소(동네 이름 · 로그인 서버)에 물어봐서 깨어 있게 해요. (공개용 키만 써요)
+# 2026-12: 월 · 목 두 번으로는 잠든 적이 있어서 매일로 바꾸고, 로그인 서버에도 물어봐요.
 name: keep-awake
 
 on:
   schedule:
-    - cron: '0 0 * * 1,4'   # 월 · 목 오전 9시 (한국 시간)
+    - cron: '0 0 * * *'     # 매일 오전 9시 (한국 시간) — GitHub 사정으로 몇 시간 늦게 돌 수 있어요
   workflow_dispatch:         # Actions 탭에서 직접 눌러 돌릴 수도 있어요
 
 jobs:
@@ -12,11 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Supabase 깨우기
+        env:
+          URL: https://srcezohfwphlxwrpfyuy.supabase.co
+          KEY: sb_publishable_J9SC__02CUr9bgZ0LL6bnQ_O25fMeiX
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-            'https://srcezohfwphlxwrpfyuy.supabase.co/rest/v1/rpc/hood_name' \
-            -H 'apikey: sb_publishable_J9SC__02CUr9bgZ0LL6bnQ_O25fMeiX' \
-            -H 'Content-Type: application/json' \
-            -d '{"p_code":"keep-awake"}')
-          echo "응답: $code"
-          test "$code" = "200"
+          ask() { curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 20 --max-time 30 "$@" -H "apikey: $KEY"; }
+          a=$(ask -X POST "$URL/rest/v1/rpc/hood_name" -H 'Content-Type: application/json' -d '{"p_code":"keep-awake"}')
+          c=$(ask "$URL/auth/v1/health")
+          echo "동네 이름: $a · 로그인 서버: $c"
+          test "$a" = "200" && test "$c" = "200"
